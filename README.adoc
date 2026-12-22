@@ -1671,6 +1671,31 @@ Sending emails while generating page response should be avoided.
 It causes delays in loading of the page and request can timeout if multiple email are sent.
 To overcome this emails can be sent in background process with the help of https://github.com/mperham/sidekiq[sidekiq] gem.
 
+== Active Job
+
+=== Bulk Enqueuing [[bulk-enqueuing]]
+
+Use `ActiveJob.perform_all_later` instead of calling `perform_later` in a loop.
+Queue adapters that support bulk enqueuing then store the jobs in batches, instead of making at least one round trip for each job.
+
+[source,ruby]
+----
+# bad
+User.inactive.find_each do |user|
+  ReminderJob.perform_later(user)
+end
+
+# good
+User.inactive.in_batches do |users|
+  jobs = users.map { |user| ReminderJob.new(user) }
+  ActiveJob.perform_all_later(jobs)
+end
+----
+
+NOTE: `perform_all_later` doesn't run enqueue callbacks, such as `before_enqueue`. Keep using `perform_later` for jobs that rely on them.
+
+NOTE: Before Rails 8.1.2, `perform_all_later` ignores `enqueue_after_transaction_commit`, so call it after the transaction.
+
 == Active Support Core Extensions
 
 === `try!` [[try-bang]]
